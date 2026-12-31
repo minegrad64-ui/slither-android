@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Slither">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a0e1a">
+<title>Slither</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0a0e1a;touch-action:none;overscroll-behavior:none;position:fixed;font-family:'Segoe UI',system-ui,Arial,sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  #gameCanvas{display:block;width:100%;height:100%;touch-action:none}
+  #startScreen{position:fixed;inset:0;background:radial-gradient(circle at 50% 40%,#1a2340,#06080f);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:100;padding:20px;padding-top:calc(20px + env(safe-area-inset-top));padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+  #startScreen h1{color:#4ade80;font-size:clamp(32px,9vw,64px);text-shadow:0 0 20px rgba(74,222,128,.6);letter-spacing:2px;margin-bottom:8px;text-align:center}
+  #startScreen p.sub{color:#94a3b8;font-size:clamp(12px,3.5vw,16px);margin-bottom:24px;text-align:center}
+  .color-picker{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-bottom:28px;max-width:340px}
+  .color-btn{width:44px;height:44px;border-radius:50%;border:3px solid rgba(255,255,255,.2);cursor:pointer;transition:transform .15s,border-color .15s;touch-action:manipulation}
+  .color-btn.selected{border-color:#fff;transform:scale(1.18);box-shadow:0 0 16px currentColor}
+  #playBtn{background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;border:none;padding:16px 56px;font-size:clamp(18px,5vw,24px);font-weight:bold;border-radius:40px;cursor:pointer;box-shadow:0 6px 24px rgba(34,197,94,.5);transition:transform .15s;touch-action:manipulation}
+  #playBtn:active{transform:scale(.95)}
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:50;display:none}
+  #scoreBox{position:absolute;top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));background:rgba(10,14,26,.7);border:1px solid rgba(74,222,128,.4);border-radius:12px;padding:8px 16px;color:#4ade80;font-weight:bold;font-size:clamp(14px,4vw,20px);backdrop-filter:blur(6px);text-shadow:0 0 8px rgba(74,222,128,.5)}
+  #leaderboard{position:absolute;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));background:rgba(10,14,26,.7);border:1px solid rgba(148,163,184,.3);border-radius:12px;padding:8px 12px;color:#e2e8f0;font-size:clamp(11px,3vw,14px);backdrop-filter:blur(6px);min-width:130px}
+  #leaderboard .lb-title{color:#fbbf24;font-weight:bold;margin-bottom:4px;font-size:clamp(12px,3.2vw,15px);text-align:center;border-bottom:1px solid rgba(251,191,36,.3);padding-bottom:3px}
+  #leaderboard .lb-row{display:flex;justify-content:space-between;gap:10px;padding:2px 0;white-space:nowrap}
+  #leaderboard .lb-row.me{color:#4ade80;font-weight:bold}
+  #leaderboard .lb-name{overflow:hidden;text-overflow:ellipsis;max-width:80px}
+  #joystickZone{position:absolute;left:0;bottom:0;width:50%;height:55%;pointer-events:auto;touch-action:none}
+  #joystickBase{position:absolute;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.25);transform:translate(-50%,-50%);display:none;pointer-events:none}
+  #joystickKnob{position:absolute;width:52px;height:52px;border-radius:50%;background:rgba(74,222,128,.5);border:2px solid rgba(74,222,128,.8);transform:translate(-50%,-50%);display:none;pointer-events:none;box-shadow:0 0 16px rgba(74,222,128,.6)}
+  #boostBtn{position:absolute;right:calc(24px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));width:110px;height:110px;border-radius:50%;background:radial-gradient(circle,rgba(251,146,60,.35),rgba(251,146,60,.15));border:3px solid rgba(251,146,60,.7);color:#fb923c;font-weight:bold;font-size:16px;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;text-shadow:0 0 8px rgba(251,146,60,.8);box-shadow:0 0 24px rgba(251,146,60,.4);transition:transform .1s,box-shadow .1s}
+  #boostBtn.active{transform:scale(.92);box-shadow:0 0 40px rgba(251,146,60,.9);background:radial-gradient(circle,rgba(251,146,60,.6),rgba(251,146,60,.3))}
+  #gameOverScreen{position:fixed;inset:0;background:rgba(6,8,15,.88);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:90;backdrop-filter:blur(6px);padding:20px}
+  #gameOverScreen h2{color:#ef4444;font-size:clamp(32px,9vw,56px);text-shadow:0 0 24px rgba(239,68,68,.7);margin-bottom:12px}
+  #finalScore{color:#e2e8f0;font-size:clamp(16px,4.5vw,22px);margin-bottom:6px}
+  #finalLength{color:#4ade80;font-size:clamp(20px,6vw,30px);font-weight:bold;margin-bottom:28px;text-shadow:0 0 12px rgba(74,222,128,.6)}
+  #restartBtn{background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;border:none;padding:16px 56px;font-size:clamp(18px,5vw,24px);font-weight:bold;border-radius:40px;cursor:pointer;box-shadow:0 6px 24px rgba(34,197,94,.5);touch-action:manipulation}
+  #restartBtn:active{transform:scale(.95)}
+  @media (orientation:landscape) and (max-height:500px){#leaderboard{font-size:10px;min-width:110px;padding:5px 8px}#scoreBox{font-size:14px;padding:5px 10px}#boostBtn{width:85px;height:85px;font-size:13px}#joystickBase{width:90px;height:90px}#joystickKnob{width:42px;height:42px}}
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+<div id="hud">
+  <div id="scoreBox">Длина: <span id="scoreVal">10</span></div>
+  <div id="leaderboard"><div class="lb-title">🏆 ТОП-5</div><div id="lbRows"></div></div>
+  <div id="joystickZone"><div id="joystickBase"></div><div id="joystickKnob"></div></div>
+  <div id="boostBtn">🔥<br>УСКОР.</div>
+</div>
+<div id="startScreen">
+  <h1>SLITHER</h1>
+  <p class="sub">Выбери цвет и вперёд!</p>
+  <div class="color-picker" id="colorPicker"></div>
+  <button id="playBtn">ИГРАТЬ</button>
+</div>
+<div id="gameOverScreen">
+  <h2>💀 ТЫ ПОГИБ</h2>
+  <div id="finalScore">Съедено еды: <span id="finalScoreVal">0</span></div>
+  <div id="finalLength">Длина: <span id="finalLengthVal">0</span></div>
+  <button id="restartBtn">ЗАНОВО</button>
+</div>
+<script>
+(()=>{
+'use strict';
+
+/* ============================================================
+   ОПТИМИЗИРОВАННЫЕ КОНСТАНТЫ
+   ============================================================ */
+const ARENA_RADIUS = 2200;
+const MAX_FOOD     = 450;      // было 700 — меньше нагрузка
+const BOT_COUNT    = 12;       // было 15
+const BASE_SPEED   = 3.2;
+const BOOST_SPEED  = 6.4;
+const TURN_RATE    = 0.09;
+const SEGMENT_SPACING = 5;
+const INITIAL_SEGMENTS = 10;
+const MIN_SEGMENTS = 8;
+const BOOST_COST_TICKS = 18;
+const BOOST_DURATION_TICKS = 300;
+const EAT_RADIUS   = 16;
+const COLLISION_RADIUS = 11;
+const MAX_STEP     = 14;
+const GRID_CELL    = 200;      // клетка spatial grid для еды
+const AI_EVERY_N_FRAMES = 2;   // AI обновляется раз в 2 кадра
+const COLLISION_SKIP = 4;
+const COLLISION_STEP = 2;      // проверять каждый 2-й сегмент
+
+const COLORS = ['#4ade80','#22d3ee','#f472b6','#facc15','#fb923c','#a78bfa','#f87171','#38bdf8','#2dd4bf','#e879f9','#a3e635','#fbbf24'];
+const BOT_NAMES = ['Змей','Гадюка','Питон','Удав','Кобра','Мамба','Анаконда','Боа','Кайт','Полоз','Уж','Веретеница','Аспид','Гюрза','Щитомордник','Тайпан'];
+
+const rand = (a,b) => a + Math.random()*(b-a);
+const clamp = (v,a,b) => v < a ? a : (v > b ? b : v);
+const dist2 = (x1,y1,x2,y2) => { const dx=x2-x1, dy=y2-y1; return dx*dx+dy*dy; };
+const vibrate = ms => { if(navigator.vibrate) navigator.vibrate(ms); };
+
+/* ============================================================
+   CANVAS + АДАПТИВНЫЙ DPR
+   ============================================================ */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
+let W = 0, H = 0, DPR = 1;
+
+function resizeCanvas() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width  = W * DPR;
+  canvas.height = H * DPR;
+  canvas.style.width  = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  invalidateArenaCache();
+}
+window.addEventListener('resize', resizeCanvas);
+window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 100));
+resizeCanvas();
+
+/* ============================================================
+   КЭШ АРЕНЫ (offscreen canvas)
+   ============================================================ */
+let arenaCanvas = null;
+let arenaDirty = true;
+function invalidateArenaCache() { arenaDirty = true; }
+
+function getArenaCanvas() {
+  if (!arenaDirty && arenaCanvas) return arenaCanvas;
+  arenaDirty = false;
+  const size = 1024;
+  const c = document.createElement('canvas');
+  c.width = size; c.height = size;
+  const g = c.getContext('2d');
+
+  // Мягкий градиент арены
+  const grad = g.createRadialGradient(size/2, size/2, size*0.35, size/2, size/2, size*0.5);
+  grad.addColorStop(0, 'rgba(30,41,70,0)');
+  grad.addColorStop(0.85, 'rgba(30,41,70,0.25)');
+  grad.addColorStop(1, 'rgba(80,120,200,0.35)');
+  g.fillStyle = grad;
+  g.beginPath();
+  g.arc(size/2, size/2, size*0.5, 0, Math.PI*2);
+  g.fill();
+
+  // Граница
+  g.strokeStyle = 'rgba(74,222,128,0.5)';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.arc(size/2, size/2, size*0.5, 0, Math.PI*2);
+  g.stroke();
+
+  // Сетка
+  g.fillStyle = 'rgba(100,150,220,0.12)';
+  const cells = 20;
+  for (let i = 1; i < cells; i++) {
+    for (let j = 1; j < cells; j++) {
+      const cx = (i/cells)*size;
+      const cy = (j/cells)*size;
+      const dx = cx - size/2, dy = cy - size/2;
+      if (dx*dx + dy*dy < (size*0.48)*(size*0.48)) {
+        g.beginPath();
+        g.arc(cx, cy, 1.5, 0, Math.PI*2);
+        g.fill();
+      }
+    }
+  }
+  arenaCanvas = c;
+  return c;
+}
+
+/* ============================================================
+   ИГРОВОЕ СОСТОЯНИЕ
+   ============================================================ */
+let player = null;
+let bots = [];
+let foods = [];
+let particles = [];
+let gameRunning = false;
+let selectedColor = COLORS[0];
+let foodIdCounter = 0;
+let lastTime = performance.now();
+let frameCounter = 0;
+
+// Spatial grid для еды
+const foodGrid = new Map();
+function gridKey(gx, gy) { return gx + ',' + gy; }
+function gridCellOf(x, y) {
+  return { gx: Math.floor(x / GRID_CELL), gy: Math.floor(y / GRID_CELL) };
+}
+function rebuildFoodGrid() {
+  foodGrid.clear();
+  for (const f of foods) {
+    const { gx, gy } = gridCellOf(f.x, f.y);
+    const k = gridKey(gx, gy);
+    let arr = foodGrid.get(k);
+    if (!arr) { arr = []; foodGrid.set(k, arr); }
+    arr.push(f);
+  }
+}
+function getNearbyFoods(x, y, radius) {
+  const gx = Math.floor(x / GRID_CELL);
+  const gy = Math.floor(y / GRID_CELL);
+  const result = [];
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) {
+      const arr = foodGrid.get(gridKey(gx + dx, gy + dy));
+      if (arr) for (const f of arr) result.push(f);
+    }
+  }
+  return result;
+}
+
+/* ============================================================
+   ЗМЕЙКА
+   ============================================================ */
+class Snake {
+  constructor(x, y, color, isPlayer, name) {
+    this.x = x; this.y = y;
+    this.angle = rand(0, Math.PI*2);
+    this.targetAngle = this.angle;
+    this.color = color;
+    this.isPlayer = isPlayer;
+    this.name = name || 'Игрок';
+    this.segments = [];
+    this.baseLen = INITIAL_SEGMENTS;
+    this.dead = false;
+    this.boosting = false;
+    this.boostTicks = 0;
+    this.boostCooldown = 0;
+    this.score = 0;
+    this.aiState = 'wander';
+    this.aiTimer = 0;
+    this.wanderAngle = rand(0, Math.PI*2);
+    this._aiFrameSkip = 0;
+    for (let i = 0; i < this.baseLen; i++) {
+      this.segments.push({
+        x: x - Math.cos(this.angle) * i * SEGMENT_SPACING,
+        y: y - Math.sin(this.angle) * i * SEGMENT_SPACING
+      });
+    }
+  }
+  get length() { return this.segments.length; }
+  get speed() { return this.boosting && this.length > MIN_SEGMENTS ? BOOST_SPEED : BASE_SPEED; }
+  setTargetAngle(a) { this.targetAngle = a; }
+  startBoost() {
+    if (this.length > MIN_SEGMENTS && this.boostCooldown <= 0) {
+      this.boosting = true;
+      this.boostTicks = BOOST_DURATION_TICKS;
+    }
+  }
+  stopBoost() { this.boosting = false; }
+
+  update(dt) {
+    if (this.dead) return;
+
+    let diff = this.targetAngle - this.angle;
+    while (diff > Math.PI) diff -= Math.PI*2;
+    while (diff < -Math.PI) diff += Math.PI*2;
+    this.angle += clamp(diff, -TURN_RATE * dt, TURN_RATE * dt);
+
+    if (this.boosting) {
+      this.boostTicks -= dt;
+      if (this.boostTicks <= 0) this.boosting = false;
+      this.boostCostAcc = (this.boostCostAcc || 0) + dt;
+      if (this.boostCostAcc >= BOOST_COST_TICKS) {
+        this.boostCostAcc = 0;
+        if (this.segments.length > MIN_SEGMENTS) {
+          const tail = this.segments.pop();
+          if (tail && Math.random() < 0.5) spawnFood(tail.x, tail.y, this.color, 1.2);
+        } else this.boosting = false;
+      }
+    }
+    if (this.boostCooldown > 0) this.boostCooldown -= dt;
+
+    const sp = this.speed;
+    const step = Math.min(sp * dt * 0.5, MAX_STEP);
+    let nx = this.x + Math.cos(this.angle) * step;
+    let ny = this.y + Math.sin(this.angle) * step;
+
+    const dCenter = Math.hypot(nx, ny);
+    if (dCenter > ARENA_RADIUS - 30) {
+      this.targetAngle = Math.atan2(-ny, -nx);
+      if (dCenter > ARENA_RADIUS) {
+        const k = ARENA_RADIUS / dCenter;
+        nx *= k; ny *= k;
+      }
+    }
+    this.x = nx; this.y = ny;
+
+    const head = this.segments[0];
+    head.x = this.x; head.y = this.y;
+
+    for (let i = 1; i < this.segments.length; i++) {
+      const prev = this.segments[i-1];
+      const cur  = this.segments[i];
+      let dx = cur.x - prev.x, dy = cur.y - prev.y;
+      let d = Math.hypot(dx, dy);
+      if (d < 0.0001) { dx = 1; dy = 0; d = 1; }
+      if (d > SEGMENT_SPACING * 1.5) {
+        cur.x = prev.x + (dx/d) * SEGMENT_SPACING;
+        cur.y = prev.y + (dy/d) * SEGMENT_SPACING;
+      } else if (d > SEGMENT_SPACING) {
+        const move = d - SEGMENT_SPACING;
+        cur.x += (dx/d) * move;
+        cur.y += (dy/d) * move;
+      }
+    }
+  }
+
+  grow(a = 1) {
+    for (let i = 0; i < a; i++) {
+      const tail = this.segments[this.segments.length-1];
+      this.segments.push({ x: tail.x, y: tail.y });
+    }
+  }
+
+  checkCollision(other) {
+    if (other.dead || this.dead) return false;
+    const r2 = COLLISION_RADIUS * COLLISION_RADIUS;
+    const segs = other.segments;
+    for (let i = COLLISION_SKIP; i < segs.length; i += COLLISION_STEP) {
+      const s = segs[i];
+      if (dist2(this.x, this.y, s.x, s.y) < r2) return true;
+    }
+    return false;
+  }
+}
+
+/* ============================================================
+   ЕДА И ЧАСТИЦЫ
+   ============================================================ */
+function spawnFood(x, y, color, size = 1) {
+  if (x === undefined) {
+    const r = Math.sqrt(Math.random()) * (ARENA_RADIUS - 40);
+    const a = rand(0, Math.PI*2);
+    x = Math.cos(a) * r; y = Math.sin(a) * r;
+  }
+  foods.push({
+    id: foodIdCounter++, x, y,
+    color: color || COLORS[Math.floor(Math.random()*COLORS.length)],
+    size: size * rand(2.2, 3.8),
+    phase: rand(0, Math.PI*2)
+  });
+}
+
+const MAX_PARTICLES = 80;
+function spawnParticles(x, y, color, count = 6) {
+  const n = Math.min(count, MAX_PARTICLES - particles.length);
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, Math.PI*2), sp = rand(1, 4);
+    particles.push({ x, y, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp, life: 1, color, size: rand(2, 4) });
+  }
+}
+
+/* ============================================================
+   СТАРТ ИГРЫ
+   ============================================================ */
+function startGame() {
+  bots = []; foods = []; particles = []; foodGrid.clear();
+  player = new Snake(0, 0, selectedColor, true, 'ТЫ');
+  player.segments = [];
+  for (let i = 0; i < INITIAL_SEGMENTS; i++) player.segments.push({ x: -i*SEGMENT_SPACING, y: 0 });
+  player.angle = 0; player.targetAngle = 0;
+
+  const usedColors = [selectedColor];
+  const names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
+  for (let i = 0; i < BOT_COUNT; i++) {
+    const a = rand(0, Math.PI*2), r = rand(200, ARENA_RADIUS - 300);
+    const bx = Math.cos(a)*r, by = Math.sin(a)*r;
+    let color;
+    do { color = COLORS[Math.floor(Math.random()*COLORS.length)]; }
+    while (usedColors.includes(color) && usedColors.length < COLORS.length);
+    usedColors.push(color);
+    const bot = new Snake(bx, by, color, false, names[i % names.length]);
+    const extraLen = Math.floor(rand(0, 30));
+    bot.baseLen = INITIAL_SEGMENTS + extraLen;
+    bot.segments = [];
+    for (let j = 0; j < bot.baseLen; j++) {
+      bot.segments.push({
+        x: bx - Math.cos(bot.angle)*j*SEGMENT_SPACING,
+        y: by - Math.sin(bot.angle)*j*SEGMENT_SPACING
+      });
+    }
+    bots.push(bot);
+  }
+  for (let i = 0; i < MAX_FOOD; i++) spawnFood();
+  rebuildFoodGrid();
+
+  gameRunning = true;
+  document.getElementById('hud').style.display = 'block';
+  document.getElementById('startScreen').style.display = 'none';
+  document.getElementById('gameOverScreen').style.display = 'none';
+  updateScoreUI();
+  lastTime = performance.now();
+}
+
+function killSnake(snake) {
+  if (snake.dead) return;
+  snake.dead = true;
+  const count = Math.min(snake.segments.length, 40);
+  const step = Math.max(1, Math.floor(snake.segments.length / count));
+  for (let i = 0; i < snake.segments.length; i += step) {
+    const s = snake.segments[i];
+    spawnFood(s.x + rand(-8, 8), s.y + rand(-8, 8), snake.color, rand(1.2, 2.2));
+  }
+  spawnParticles(snake.x, snake.y, snake.color, 12);
+  if (snake === player) { vibrate([60, 40, 120]); gameOver(); }
+}
+
+function gameOver() {
+  gameRunning = false;
+  document.getElementById('finalScoreVal').textContent = player.score;
+  document.getElementById('finalLengthVal').textContent = player.segments.length;
+  setTimeout(() => { document.getElementById('gameOverScreen').style.display = 'flex'; }, 600);
+}
+
+/* ============================================================
+   AI БОТОВ
+   ============================================================ */
+function updateBotAI(bot, dt) {
+  if (bot.dead) return;
+  bot.aiTimer -= dt;
+  if (bot.aiTimer <= 0) {
+    bot.aiTimer = rand(50, 140);
+    const r = Math.random();
+    if (r < 0.15) bot.aiState = 'huntPlayer';
+    else if (r < 0.30) bot.aiState = 'huntFood';
+    else bot.aiState = 'wander';
+    bot.wanderAngle = bot.angle + rand(-0.8, 0.8);
+  }
+
+  let targetAngle = bot.angle;
+  const avoidAngle = computeAvoidance(bot);
+  if (avoidAngle !== null) targetAngle = avoidAngle;
+  else {
+    if (bot.aiState === 'huntFood') {
+      // Ищем еду только в spatial grid
+      let best = null, bestD = 400*400;
+      const nearby = getNearbyFoods(bot.x, bot.y, 400);
+      for (const f of nearby) {
+        const d = dist2(bot.x, bot.y, f.x, f.y);
+        if (d < bestD) { bestD = d; best = f; }
+      }
+      targetAngle = best ? Math.atan2(best.y - bot.y, best.x - bot.x) : bot.wanderAngle;
+    } else if (bot.aiState === 'huntPlayer' && player && !player.dead) {
+      const lead = 60;
+      const tx = player.x + Math.cos(player.angle) * lead;
+      const ty = player.y + Math.sin(player.angle) * lead;
+      targetAngle = Math.atan2(ty - bot.y, tx - bot.x);
+      if (dist2(bot.x, bot.y, player.x, player.y) > 900*900) targetAngle = bot.wanderAngle;
+      if (dist2(bot.x, bot.y, player.x, player.y) < 300*300 && bot.length > MIN_SEGMENTS + 6) bot.startBoost();
+    } else {
+      targetAngle = bot.wanderAngle;
+      if (Math.random() < 0.01) bot.wanderAngle += rand(-0.5, 0.5);
+    }
+    const dCenter = Math.hypot(bot.x, bot.y);
+    if (dCenter > ARENA_RADIUS - 200) targetAngle = Math.atan2(-bot.y, -bot.x);
+  }
+  bot.setTargetAngle(targetAngle);
+}
+
+function computeAvoidance(bot) {
+  const lookAhead = 70;
+  const fx = bot.x + Math.cos(bot.angle) * lookAhead;
+  const fy = bot.y + Math.sin(bot.angle) * lookAhead;
+  const dangerR2 = 55*55;
+  let dangerX = 0, dangerY = 0, found = false;
+
+  const all = [player, ...bots];
+  for (const s of all) {
+    if (!s || s === bot || s.dead) continue;
+    const segs = s.segments;
+    // Проверяем только каждый 2-й сегмент
+    for (let i = 4; i < segs.length; i += 2) {
+      const seg = segs[i];
+      const dx = fx - seg.x, dy = fy - seg.y;
+      const d = dx*dx + dy*dy;
+      if (d < dangerR2) {
+        const dist = Math.sqrt(d) + 0.01;
+        dangerX += dx / dist;
+        dangerY += dy / dist;
+        found = true;
+      }
+    }
+  }
+  if (!found) return null;
+
+  const dCenter = Math.hypot(fx, fy);
+  if (dCenter > ARENA_RADIUS - 60) {
+    dangerX += -fx / dCenter * 2;
+    dangerY += -fy / dCenter * 2;
+  }
+  return Math.atan2(dangerY, dangerX);
+}
+
+/* ============================================================
+   ОБНОВЛЕНИЕ МИРА
+   ============================================================ */
+function updateWorld(dt) {
+  frameCounter++;
+
+  if (player && !player.dead) player.update(dt);
+
+  // Боты: AI обновляем реже (раз в 2 кадра)
+  const doAI = (frameCounter % AI_EVERY_N_FRAMES === 0);
+  for (const bot of bots) {
+    if (bot.dead) continue;
+    if (doAI) updateBotAI(bot, dt * AI_EVERY_N_FRAMES);
+    bot.update(dt);
+  }
+
+  const all = [player, ...bots].filter(s => s && !s.dead);
+
+  // Поедание еды через spatial grid
+  for (const snake of all) {
+    const nearby = getNearbyFoods(snake.x, snake.y, EAT_RADIUS);
+    const r2Base = EAT_RADIUS * EAT_RADIUS;
+    for (let i = nearby.length - 1; i >= 0; i--) {
+      const f = nearby[i];
+      const rr = EAT_RADIUS + f.size;
+      if (dist2(snake.x, snake.y, f.x, f.y) < rr*rr) {
+        snake.score += 1;
+        snake.grow(1);
+        if (snake === player) updateScoreUI();
+        // Удаляем из foods и grid
+        const idx = foods.indexOf(f);
+        if (idx >= 0) foods.splice(idx, 1);
+        const { gx, gy } = gridCellOf(f.x, f.y);
+        const arr = foodGrid.get(gridKey(gx, gy));
+        if (arr) {
+          const ai = arr.indexOf(f);
+          if (ai >= 0) arr.splice(ai, 1);
+        }
+      }
+    }
+  }
+
+  // Восстановление еды
+  while (foods.length < MAX_FOOD) spawnFood();
+
+  // Перестройка grid (раз в 4 кадра — еда не сильно движется, но спавн меняет)
+  if (frameCounter % 4 === 0) rebuildFoodGrid();
+
+  // Столкновения
+  for (const a of all) {
+    if (a.dead) continue;
+    for (const b of all) {
+      if (a === b || b.dead) continue;
+      if (a.checkCollision(b)) {
+        killSnake(a);
+        if (!b.dead) b.score += Math.floor(a.segments.length / 3);
+        break;
+      }
+    }
+  }
+
+  for (let i = bots.length - 1; i >= 0; i--) {
+    if (bots[i].dead) { bots.splice(i, 1); spawnBot(); }
+  }
+
+  // Частицы (пул с ограничением)
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.vx *= 0.94; p.vy *= 0.94;
+    p.life -= dt * 0.03;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
+
+function spawnBot() {
+  const a = rand(0, Math.PI*2), r = rand(300, ARENA_RADIUS - 300);
+  const bx = Math.cos(a)*r, by = Math.sin(a)*r;
+  const color = COLORS[Math.floor(Math.random()*COLORS.length)];
+  const bot = new Snake(bx, by, color, false, BOT_NAMES[Math.floor(Math.random()*BOT_NAMES.length)]);
+  const extraLen = Math.floor(rand(0, 30));
+  bot.baseLen = INITIAL_SEGMENTS + extraLen;
+  bot.segments = [];
+  for (let j = 0; j < bot.baseLen; j++) {
+    bot.segments.push({
+      x: bx - Math.cos(bot.angle)*j*SEGMENT_SPACING,
+      y: by - Math.sin(bot.angle)*j*SEGMENT_SPACING
+    });
+  }
+  bots.push(bot);
+}
+
+/* ============================================================
+   КАМЕРА
+   ============================================================ */
+let cameraX = 0, cameraY = 0, cameraZoom = 1;
+function updateCamera() {
+  if (!player || player.dead) return;
+  cameraX += (player.x - cameraX) * 0.12;
+  cameraY += (player.y - cameraY) * 0.12;
+  const targetZoom = clamp(1.1 - player.segments.length * 0.0012, 0.55, 1.1);
+  cameraZoom += (targetZoom - cameraZoom) * 0.05;
+}
+
+/* ============================================================
+   ОТРИСОВКА
+   ============================================================ */
+function draw() {
+  ctx.fillStyle = '#0a0e1a';
+  ctx.fillRect(0, 0, W, H);
+  if (!gameRunning && !player) return;
+
+  ctx.save();
+  ctx.translate(W/2, H/2);
+  ctx.scale(cameraZoom, cameraZoom);
+  ctx.translate(-cameraX, -cameraY);
+
+  drawArenaFast();
+  drawFoodsFast();
+  drawParticlesFast();
+  for (const bot of bots) if (!bot.dead) drawSnakeFast(bot);
+  if (player && !player.dead) drawSnakeFast(player);
+
+  ctx.restore();
+}
+
+function drawArenaFast() {
+  const arena = getArenaCanvas();
+  // Арена рисуется как картинка 1024x1024, масштабируется под ARENA_RADIUS*2
+  const size = ARENA_RADIUS * 2;
+  ctx.drawImage(arena, -ARENA_RADIUS, -ARENA_RADIUS, size, size);
+}
+
+function drawFoodsFast() {
+  const t = performance.now() * 0.003;
+  const halfW = W / cameraZoom / 2 + 40;
+  const halfH = H / cameraZoom / 2 + 40;
+  const cx = cameraX, cy = cameraY;
+
+  for (let i = 0; i < foods.length; i++) {
+    const f = foods[i];
+    if (Math.abs(f.x - cx) > halfW) continue;
+    if (Math.abs(f.y - cy) > halfH) continue;
+
+    const pulse = 1 + Math.sin(t + f.phase) * 0.25;
+    const r = f.size * pulse;
+
+    // Простой круг + один цветной ореол (без createRadialGradient)
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = f.color;
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, r * 2.5, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = f.color;
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, r, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, r * 0.5, 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawParticlesFast() {
+  for (let i = 0; i < particles.length; i++) {
+    const p = particles[i];
+    const a = p.life > 1 ? 1 : p.life;
+    ctx.globalAlpha = a;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * a, 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawSnakeFast(snake) {
+  const segs = snake.segments;
+  if (segs.length < 2) return;
+
+  // Проверка видимости по голове + хвосту (быстрее, чем по всем)
+  const halfW = W / cameraZoom / 2 + 300;
+  const halfH = H / cameraZoom / 2 + 300;
+  const h = segs[0];
+  const t = segs[segs.length - 1];
+  const headVis = Math.abs(h.x - cameraX) < halfW && Math.abs(h.y - cameraY) < halfH;
+  const tailVis = Math.abs(t.x - cameraX) < halfW && Math.abs(t.y - cameraY) < halfH;
+  if (!headVis && !tailVis) {
+    // Быстрая проверка середины
+    const m = segs[segs.length >> 1];
+    if (Math.abs(m.x - cameraX) >= halfW || Math.abs(m.y - cameraY) >= halfH) return;
+  }
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // ПРОХОД 1: тёмная подложка (заменяет shadowBlur)
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+  ctx.lineWidth = 26;
+  ctx.beginPath();
+  ctx.moveTo(segs[0].x, segs[0].y);
+  for (let i = 1; i < segs.length; i++) {
+    const a = segs[i-1], b = segs[i];
+    if (Math.hypot(b.x - a.x, b.y - a.y) > SEGMENT_SPACING * 3) {
+      ctx.moveTo(b.x, b.y);
+    } else {
+      ctx.lineTo(b.x, b.y);
+    }
+  }
+  ctx.stroke();
+
+  // ПРОХОД 2: основное тело
+  ctx.strokeStyle = snake.color;
+  ctx.lineWidth = 20;
+  ctx.beginPath();
+  ctx.moveTo(segs[0].x, segs[0].y);
+  for (let i = 1; i < segs.length; i++) {
+    const a = segs[i-1], b = segs[i];
+    if (Math.hypot(b.x - a.x, b.y - a.y) > SEGMENT_SPACING * 3) {
+      ctx.moveTo(b.x, b.y);
+    } else {
+      ctx.lineTo(b.x, b.y);
+    }
+  }
+  ctx.stroke();
+
+  // ПРОХОД 3: блик
+  ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(segs[0].x, segs[0].y);
+  for (let i = 1; i < segs.length; i++) {
+    const a = segs[i-1], b = segs[i];
+    if (Math.hypot(b.x - a.x, b.y - a.y) > SEGMENT_SPACING * 3) {
+      ctx.moveTo(b.x, b.y);
+    } else {
+      ctx.lineTo(b.x, b.y);
+    }
+  }
+  ctx.stroke();
+
+  // Голова
+  const hx = snake.x, hy = snake.y;
+  ctx.fillStyle = snake.color;
+  ctx.beginPath();
+  ctx.arc(hx, hy, 13, 0, Math.PI*2);
+  ctx.fill();
+
+  // Глаза
+  const eyeOff = 6;
+  const eyeAngle = snake.angle;
+  const eyePerp = eyeAngle + Math.PI/2;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(hx + Math.cos(eyeAngle)*eyeOff + Math.cos(eyePerp)*5, hy + Math.sin(eyeAngle)*eyeOff + Math.sin(eyePerp)*5, 4.5, 0, Math.PI*2);
+  ctx.arc(hx + Math.cos(eyeAngle)*eyeOff - Math.cos(eyePerp)*5, hy + Math.sin(eyeAngle)*eyeOff - Math.sin(eyePerp)*5, 4.5, 0, Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle = '#111';
+  ctx.beginPath();
+  ctx.arc(hx + Math.cos(eyeAngle)*eyeOff + Math.cos(eyePerp)*5 + Math.cos(eyeAngle)*1.5, hy + Math.sin(eyeAngle)*eyeOff + Math.sin(eyePerp)*5 + Math.sin(eyeAngle)*1.5, 2.2, 0, Math.PI*2);
+  ctx.arc(hx + Math.cos(eyeAngle)*eyeOff - Math.cos(eyePerp)*5 + Math.cos(eyeAngle)*1.5, hy + Math.sin(eyeAngle)*eyeOff - Math.sin(eyePerp)*5 + Math.sin(eyeAngle)*1.5, 2.2, 0, Math.PI*2);
+  ctx.fill();
+
+  // Имя (только если голова в кадре)
+  if (headVis) {
+    ctx.font = snake.isPlayer ? 'bold 14px Arial' : 'bold 13px Arial';
+    ctx.textAlign = 'center';
+    if (!snake.isPlayer) {
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.fillText(snake.name, hx, hy - 24);
+    } else {
+      ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+      ctx.lineWidth = 3;
+      ctx.strokeText('ТЫ', hx, hy - 24);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('ТЫ', hx, hy - 24);
+    }
+  }
+
+  ctx.restore();
+}
+
+/* ============================================================
+   ИГРОВОЙ ЦИКЛ + АДАПТИВНЫЙ DPR
+   ============================================================ */
+let fpsSamples = [];
+let adaptiveDPR = DPR;
+let adaptiveCooldown = 0;
+
+function gameLoop(now) {
+  const rawDt = (now - lastTime) / 16.667;
+  const msElapsed = now - lastTime;
+  lastTime = now;
+
+  // Замер FPS
+  const fps = 1000 / Math.max(msElapsed, 1);
+  fpsSamples.push(fps);
+  if (fpsSamples.length > 30) fpsSamples.shift();
+
+  // Адаптивный DPR: если средний FPS < 45 → снижаем DPR
+  if (adaptiveCooldown <= 0 && fpsSamples.length >= 20) {
+    const avg = fpsSamples.reduce((a,b) => a+b, 0) / fpsSamples.length;
+    if (avg < 45 && adaptiveDPR > 0.75) {
+      adaptiveDPR = Math.max(0.75, adaptiveDPR - 0.25);
+      canvas.width = W * adaptiveDPR;
+      canvas.height = H * adaptiveDPR;
+      ctx.setTransform(adaptiveDPR, 0, 0, adaptiveDPR, 0, 0);
+      adaptiveCooldown = 60;
+      fpsSamples = [];
+    } else if (avg > 55 && adaptiveDPR < DPR) {
+      adaptiveDPR = Math.min(DPR, adaptiveDPR + 0.25);
+      canvas.width = W * adaptiveDPR;
+      canvas.height = H * adaptiveDPR;
+      ctx.setTransform(adaptiveDPR, 0, 0, adaptiveDPR, 0, 0);
+      adaptiveCooldown = 60;
+      fpsSamples = [];
+    }
+  }
+  if (adaptiveCooldown > 0) adaptiveCooldown--;
+
+  const dt = clamp(rawDt, 0.1, 2);
+  if (gameRunning) updateWorld(dt);
+  updateCamera();
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+/* ============================================================
+   УПРАВЛЕНИЕ (джойстик + буст)
+   ============================================================ */
+const joystickZone = document.getElementById('joystickZone');
+const joystickBase = document.getElementById('joystickBase');
+const joystickKnob = document.getElementById('joystickKnob');
+let joyActive = false, joyTouchId = null, joyCenterX = 0, joyCenterY = 0;
+const JOY_MAX_DIST = 55;
+
+function joyStart(x, y, id) {
+  joyActive = true; joyTouchId = id;
+  joyCenterX = x; joyCenterY = y;
+  joystickBase.style.left = x + 'px'; joystickBase.style.top = y + 'px';
+  joystickBase.style.display = 'block';
+  joystickKnob.style.left = x + 'px'; joystickKnob.style.top = y + 'px';
+  joystickKnob.style.display = 'block';
+}
+function joyMove(x, y) {
+  if (!joyActive) return;
+  let dx = x - joyCenterX, dy = y - joyCenterY;
+  const dist = Math.hypot(dx, dy);
+  if (dist > JOY_MAX_DIST) { dx = dx/dist*JOY_MAX_DIST; dy = dy/dist*JOY_MAX_DIST; }
+  joystickKnob.style.left = (joyCenterX + dx) + 'px';
+  joystickKnob.style.top  = (joyCenterY + dy) + 'px';
+  if (player && !player.dead && dist > 8) player.setTargetAngle(Math.atan2(dy, dx));
+}
+function joyEnd() {
+  joyActive = false; joyTouchId = null;
+  joystickBase.style.display = 'none';
+  joystickKnob.style.display = 'none';
+}
+
+joystickZone.addEventListener('mousedown', e => joyStart(e.clientX, e.clientY, 'mouse'));
+window.addEventListener('mousemove', e => { if (joyActive && joyTouchId === 'mouse') joyMove(e.clientX, e.clientY); });
+window.addEventListener('mouseup', () => { if (joyTouchId === 'mouse') joyEnd(); });
+joystickZone.addEventListener('touchstart', e => {
+  e.preventDefault();
+  if (joyActive) return;
+  const t = e.changedTouches[0];
+  joyStart(t.clientX, t.clientY, t.identifier);
+}, { passive: false });
+window.addEventListener('touchmove', e => {
+  if (!joyActive) return;
+  for (const t of e.changedTouches) {
+    if (t.identifier === joyTouchId) { joyMove(t.clientX, t.clientY); e.preventDefault(); break; }
+  }
+}, { passive: false });
+window.addEventListener('touchend', e => {
+  if (!joyActive) return;
+  for (const t of e.changedTouches) {
+    if (t.identifier === joyTouchId) { joyEnd(); break; }
+  }
+}, { passive: false });
+window.addEventListener('touchcancel', e => {
+  if (!joyActive) return;
+  for (const t of e.changedTouches) {
+    if (t.identifier === joyTouchId) { joyEnd(); break; }
+  }
+}, { passive: false });
+
+const boostBtn = document.getElementById('boostBtn');
+let boostTouchId = null;
+function boostStart(id) {
+  boostTouchId = id;
+  boostBtn.classList.add('active');
+  if (player && !player.dead) player.startBoost();
+}
+function boostEnd() {
+  boostTouchId = null;
+  boostBtn.classList.remove('active');
+  if (player && !player.dead) player.stopBoost();
+}
+boostBtn.addEventListener('touchstart', e => {
+  e.preventDefault();
+  if (boostTouchId !== null) return;
+  const t = e.changedTouches[0];
+  boostStart(t.identifier);
+}, { passive: false });
+window.addEventListener('touchend', e => {
+  if (boostTouchId === null) return;
+  for (const t of e.changedTouches) {
+    if (t.identifier === boostTouchId) { boostEnd(); break; }
+  }
+}, { passive: false });
+window.addEventListener('touchcancel', e => {
+  if (boostTouchId === null) return;
+  for (const t of e.changedTouches) {
+    if (t.identifier === boostTouchId) { boostEnd(); break; }
+  }
+}, { passive: false });
+boostBtn.addEventListener('mousedown', e => { e.preventDefault(); boostStart('mouse'); });
+window.addEventListener('mouseup', () => { if (boostTouchId === 'mouse') boostEnd(); });
+
+/* ============================================================
+   UI
+   ============================================================ */
+const scoreValEl = document.getElementById('scoreVal');
+const lbRowsEl = document.getElementById('lbRows');
+
+function updateScoreUI() {
+  if (player) scoreValEl.textContent = player.segments.length;
+}
+
+function updateLeaderboard() {
+  if (!gameRunning) return;
+  const all = [];
+  if (player && !player.dead) all.push({ name: player.name, len: player.segments.length, isPlayer: true });
+  for (const bot of bots) if (!bot.dead) all.push({ name: bot.name, len: bot.segments.length, isPlayer: false });
+  all.sort((a, b) => b.len - a.len);
+  let html = '';
+  all.slice(0, 5).forEach((item, idx) => {
+    const cls = item.isPlayer ? 'lb-row me' : 'lb-row';
+    const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : (idx + 1) + '.';
+    html += '<div class="' + cls + '"><span class="lb-name">' + medal + ' ' + item.name + '</span><span>' + item.len + '</span></div>';
+  });
+  lbRowsEl.innerHTML = html;
+}
+
+const colorPickerEl = document.getElementById('colorPicker');
+COLORS.forEach((color, idx) => {
+  const btn = document.createElement('div');
+  btn.className = 'color-btn' + (idx === 0 ? ' selected' : '');
+  btn.style.background = color;
+  btn.style.color = color;
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    selectedColor = color;
+  });
+  colorPickerEl.appendChild(btn);
+});
+
+document.getElementById('playBtn').addEventListener('click', () => { startGame(); updateLeaderboard(); vibrate(20); });
+document.getElementById('restartBtn').addEventListener('click', () => {
+  document.getElementById('gameOverScreen').style.display = 'none';
+  startGame(); updateLeaderboard(); vibrate(20);
+});
+
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('gesturechange', e => e.preventDefault());
+document.addEventListener('gestureend', e => e.preventDefault());
+document.addEventListener('dblclick', e => e.preventDefault());
+document.addEventListener('contextmenu', e => e.preventDefault());
+
+// Обновление таблицы лидеров реже (раз в 800 мс)
+setInterval(() => { if (gameRunning) updateLeaderboard(); }, 800);
+
+document.addEventListener('keydown', e => {
+  if (!gameRunning || !player) return;
+  if (e.code === 'Space') { e.preventDefault(); player.startBoost(); }
+});
+document.addEventListener('keyup', e => {
+  if (!gameRunning || !player) return;
+  if (e.code === 'Space') player.stopBoost();
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) lastTime = performance.now();
+});
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+}
+
+requestAnimationFrame(t => { lastTime = t; gameLoop(t); });
+})();
+</script>
+</body>
+</html>
