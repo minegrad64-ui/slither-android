@@ -25,7 +25,17 @@ jobs:
       - name: Prepare www folder
         run: |
           mkdir -p www
-          cp index.html manifest.json sw.js icon-192.png icon-512.png www/
+          INDEX=$(find . -name 'index.html' -not -path './www/*' | head -n 1)
+          if [ -z "$INDEX" ]; then
+            echo "index.html not found anywhere in repo!"
+            find . -maxdepth 3 -type f
+            exit 1
+          fi
+          DIR=$(dirname "$INDEX")
+          echo "Found index.html in: $DIR"
+          cp "$DIR"/* www/ 2>/dev/null || true
+          # если иконок нет рядом — не падаем
+          ls -la www/
 
       - name: Install Capacitor
         run: |
